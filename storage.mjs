@@ -1,40 +1,81 @@
 import {createCipheriv,createDecipheriv,createHmac,randomBytes} from 'node:crypto'
-export function clean(input){
- const out={version:1}
- for(const course of ['SQL','Python']){
-  const {started,index,step,done}=input[course]
-  const valid=n=>Number.isInteger(n)&&n>=0&&n<12
-  if(typeof started!=='boolean'||!valid(index)||![0,1,2].includes(step)||!Array.isArray(done)||done.length>12||!done.every(valid))throw Error('invalid record')
-  out[course]={started,index,step,done:[...new Set(done)]}
+import {StorageProvider,DatabaseStorageProvider} from './src/storage/provider.mjs'
+import {check,keys,validate} from './src/storage/model.mjs'
+const failure=(status,retryAfter)=>Object.assign(Error('Storage request failed'),{status,retryAfter})
+export function codec(key){
+ if(key.length!==32)throw Error('A 32-byte server key is required')
+ const derive=label=>createHmac('sha256',key).update(label).digest()
+ const encryption=derive('nijvia:records:v1')
+ return {
+ id:uid=>createHmac('sha256',derive('nijvia:identity:v1')).update(uid).digest('hex'),
+ seal(id,p){
+ const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',encryption,iv)
+ cipher.setAAD(Buffer.from(id))
+ const body=Buffer.concat([cipher.update(JSON.stringify(validate(p))),cipher.final()])
+ return Buffer.concat([iv,cipher.getAuthTag(),body])
+ },
+ open(id,b){
+ if(!/^[a-f0-9]{64}$/.test(id)||b.length>16384||b.length<29)throw Error('Invalid ciphertext')
+ const d=createDecipheriv('aes-256-gcm',encryption,b.subarray(0,12))
+ d.setAAD(Buffer.from(id));d.setAuthTag(b.subarray(12,28))
+ return validate(JSON.parse(Buffer.concat([d.update(b.subarray(28)),d.final()]).toString()))
  }
- return out
+ }
 }
-export function store(repo,token,key,request=fetch){
- if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!token||key.length!==32)throw Error('Invalid server configuration')
- const api='https://api.github.com/repos/'+repo
- const headers={Authorization:'Bearer '+token,Accept:'application/vnd.github+json','Content-Type':'application/json'}
- return async(uid,update)=>{
-  const id=createHmac('sha256',key).update('nijvia:'+uid).digest('hex')
-  const url=api+'/contents/students/'+id+'.bin'
-  const meta=await request(api,{headers,redirect:'error'})
-  if(!meta.ok||(await meta.json()).private!==true)throw Error('Private repository required')
-  const res=await request(url,{headers,redirect:'error'})
-  if(!res.ok&&res.status!==404)throw Error('Read failed')
-  const existing=res.ok?await res.json():null
-  if(!update){
-   if(!existing)return {revision:null,progress:null}
-   const b=Buffer.from(existing.content,'base64')
-   const decipher=createDecipheriv('aes-256-gcm',key,b.subarray(0,12))
-   decipher.setAAD(Buffer.from(id));decipher.setAuthTag(b.subarray(12,28))
-   return {revision:existing.sha,progress:clean(JSON.parse(Buffer.concat([decipher.update(b.subarray(28)),decipher.final()]).toString()))}
-  }
-  if((existing?.sha??null)!==update.revision)throw Error('conflict')
-  const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key,iv)
-  cipher.setAAD(Buffer.from(id))
-  const payload=Buffer.concat([cipher.update(JSON.stringify(clean(update.progress))),cipher.final()])
-  const content=Buffer.concat([iv,cipher.getAuthTag(),payload]).toString('base64')
-  const put=await request(url,{method:'PUT',headers,redirect:'error',body:JSON.stringify({message:'Save lesson progress',content,sha:existing?.sha})})
-  if(!put.ok)throw Error(put.status===409?'conflict':'Write failed')
-  return {revision:(await put.json()).content.sha}
+export class GitHubStorageProvider extends StorageProvider{
+ constructor(env,request=fetch){
+ super()
+ if(!/^[a-z0-9-]+\/nijvia-student-data$/i.test(env.DATA_REPO)||!env.DATA_TOKEN)throw Error('Missing private repository settings')
+ this.repo=env.DATA_REPO
+ this.token=env.DATA_TOKEN
+ this.codec=codec(Buffer.from(env.PROGRESS_KEY,'base64'))
+ this.request=request
+ }
+ async call(path='',method='GET',body){
+ const result=await this.request('https://api.github.com/repos/'+this.repo+path,{method,redirect:'error',signal:AbortSignal.timeout(10000),headers:{'User-Agent':'nijvia-pilot','Authorization':'Bearer '+this.token,Accept:'application/vnd.github+json','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined})
+ if(path&&method==='GET'&&result.status===404)return null
+ if([429,403].includes(result.status)){
+ const reset=Number(result.headers.get('x-ratelimit-reset'))-Math.floor(Date.now()/1000)
+ throw failure(429,Math.max(Number(result.headers.get('retry-after')),reset,60))
+ }
+ if(!result.ok)throw failure([409,422].includes(result.status)?409:503)
+ return result.json()
+ }
+ async healthCheck(){
+ const meta=await this.call()
+ if(meta.private!==true||meta.visibility!=='private'||meta.full_name!==this.repo)throw failure(503)
+ return true
+ }
+ async read(uid){
+ await this.healthCheck()
+ const id=this.codec.id(uid),path='/contents/students/'+id.slice(0,2)+'/'+id+'.bin'
+ const file=await this.call(path)
+ return {path,id,file,revision:file?.sha??null}
+ }
+ async getStudentProgress(uid){
+ const {id,file,revision}=await this.read(uid)
+ return {revision,progress:file?this.codec.open(id,Buffer.from(file.content,'base64')):null}
+ }
+ async saveStudentProgress(uid,update){
+ keys(update,['progress','revision']);validate(update.progress)
+ check(update.revision===null||/^[a-f0-9]{40}$/.test(update.revision)&&typeof update.revision==='string')
+ const {path,id,revision}=await this.read(uid)
+ if(revision!==update.revision)throw failure(409)
+ const content=this.codec.seal(id,update.progress).toString('base64')
+ const put=await this.call(path,'PUT',{message:'Update encrypted learning progress',content,sha:revision??undefined})
+ return {revision:put.content.sha}
+ }
+ async deleteStudentData(uid,expected){
+ const {path,revision}=await this.read(uid)
+ if(expected!==revision)throw failure(409)
+ if(revision)await this.call(path,'DELETE',{message:'Remove active learning record',sha:revision})
+ return {revision:null}
+ }
+}
+export function storageFactory(env,request,adapter){
+ switch(env.STORAGE_PROVIDER||'github'){
+ case 'github':return new GitHubStorageProvider(env,request)
+ case 'postgres':case 'supabase':return new DatabaseStorageProvider(adapter)
+ default:throw Error('Unknown provider')
  }
 }
