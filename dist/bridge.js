@@ -5,7 +5,7 @@ window.addEventListener('message',function receive(event){
  const {script,...task}=event.data
  const port=event.ports[0]
  const url=URL.createObjectURL(new Blob([script],{type:'text/javascript'}))
- const worker=new Worker(url,{type:'module'})
+ const worker=new Worker(url)
  const done=value=>{
  worker.terminate();URL.revokeObjectURL(url);clearTimeout(limit)
  port.postMessage(value);port.close()
@@ -18,6 +18,6 @@ window.addEventListener('message',function receive(event){
  done(value)
  }catch{done({error:'Keep output small.'})}
  }
- worker.onerror=()=>done({error:'The exercise could not run. Check browser permissions.'})
+ worker.onerror=e=>done({error:e.message||'The exercise could not run. Check browser permissions.'})
  worker.postMessage(task,[task.wasm])
 })

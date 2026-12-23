@@ -1,0 +1,75 @@
+import {test,expect} from '@playwright/test'
+const go=(page,name)=>page.locator('[data-act="'+name+'"]').click()
+const visit=page=>page.goto('/')
+const start=async(page,s)=>{
+ await go(page,'course:'+s)
+ await go(page,'level:'+s+':0')
+}
+const editor=page=>page.locator('.cm-content')
+const code=async(page,value)=>{
+ await editor(page).focus()
+ await page.keyboard.press('ControlOrMeta+a')
+ await page.keyboard.insertText(value)
+ await page.keyboard.press('ControlOrMeta+Enter')
+}
+test('welcome, guest and classroom fit desktop screens',async({page},info)=>{
+ await visit(page)
+ for(const screen of [[1280,720],[1366,768],[1440,900],[1920,1080],[2560,1440]]){
+ const [width,height]=screen
+ await page.setViewportSize({width,height})
+ await expect(page.locator('h1')).toContainText('Learn')
+ await page.evaluate(()=>document.fonts.ready)
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy()
+ expect(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+2)).toBeTruthy()
+ if(width===1366)await page.screenshot({path:info.outputPath('welcome.png')})
+ }
+ await go(page,'email');await expect(page.locator('dialog')).toContainText('unavailable')
+ await page.locator('dialog [data-act=guest]').click()
+ await expect(page.locator('h1')).toContainText('master')
+ const snapshot=()=>page.locator('.sea').evaluate(c=>c.getContext('2d').getImageData(0,0,1672,640).data.reduce((a,b)=>a+b,0))
+ const first=await snapshot()
+ await page.waitForTimeout(600)
+ expect(await snapshot()).not.toEqual(first)
+ await page.locator('#theme').click()
+ await expect(page.locator('html')).toHaveClass('dark')
+ await expect(page.locator('.sea')).toHaveAttribute('data-scene','night')
+ await page.locator('#kitten').click()
+ await expect(page.locator('#kitten canvas')).toHaveAttribute('data-pose','play')
+ await page.waitForTimeout(1000)
+ await expect(page.locator('#kitten canvas')).toHaveAttribute('data-pose','reach')
+ await page.setViewportSize({width:1366,height:768})
+ await expect(page.locator('.sea')).toHaveAttribute('data-scene','night')
+ await page.screenshot({path:info.outputPath('home.png')})
+ await expect(page.locator('body')).not.toContainText(/(play|pause) scene|export progress|import backup/i)
+ await start(page,'SQL')
+ await expect(page.locator('[data-act="previous"]')).toHaveCount(0)
+ await go(page,'next')
+ for(const [width,height] of [[1280,720],[1366,768],[1440,900],[1920,1080],[2560,1440]]){
+ await page.setViewportSize({width,height})
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy()
+ if(width===1366)await page.screenshot({path:info.outputPath('editor.png')})
+ }
+})
+for(const [s,valid,bad] of [['SQL','select coins from cargo','select item from cargo'],['Python','print(data)','print("Tea")']]){
+ test(s+' example, practice, draft, reload, retries and XP',async({page})=>{
+ page.on('console',m=>{if(m.type()==='error')console.log(m.text())})
+ page.on('pageerror',e=>console.log(e.message))
+ await visit(page);await go(page,'guest')
+ await start(page,s);await go(page,'next');await go(page,'run')
+ await expect(page.locator('#feedback')).toContainText('Change a value',{timeout:8500})
+ if(s==='Python')await expect(page.locator('#view')).toContainText('Execution trace')
+ await go(page,'next')
+ await code(page,bad)
+ await expect(page.locator('#feedback')).toHaveClass('error')
+ await page.reload();await go(page,'course:'+s)
+ await expect(editor(page)).toContainText(bad)
+ await code(page,valid)
+ await expect(page.locator('#feedback')).toContainText('+10 XP')
+ await go(page,'run')
+ await expect(page.locator('#feedback')).toContainText('Correct again')
+ await expect(page.locator('nav')).toContainText('10 XP')
+ await page.locator('#logo').click();await go(page,'account');await go(page,'logout')
+ await expect(page.locator('h1')).toContainText('Learn')
+ await go(page,'guest');await expect(page.locator('nav')).toContainText('10 XP')
+ })
+}

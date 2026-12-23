@@ -73,7 +73,7 @@ export function mascot(){
  addEventListener('pointermove',e=>{
  active=performance.now()
  const r=cat.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2
- if(x<0)cat.style.scale='-1 1';else cat.style.scale=''
+
  look=Math.hypot(x,y)<37?'reach':Math.hypot(x,y)>155?'sit':y< -16?'up':x<0?'left':'right'
  // Mirror only the reaching paw.
  cat.style.scale=x<0&&look==='reach'?'-1 1':''
@@ -93,11 +93,13 @@ export function mascot(){
 
 export function harbour(canvas,dark){
  const img=new Image(),c=canvas.getContext('2d')
+ const current=Symbol();canvas.current=current
  canvas.width=1672;canvas.height=941
  c.imageSmoothingEnabled=false
  img.src=dark?'/night.png':'/day.png'
  function paint(){
- if(!canvas.isConnected)return
+ if(!canvas.isConnected||canvas.current!==current)return
+ canvas.dataset.scene=dark?'night':'day'
  c.drawImage(img,0,0)
  if(reduced.matches)return
  const t=performance.now()/1000,s=Math.sin

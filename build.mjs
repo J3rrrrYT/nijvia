@@ -11,5 +11,5 @@ for(const name of ['dm-sans','fraunces','jetbrains-mono']){
 }
 await build({entryPoints:['src/app.mjs'],outdir:'.build',bundle:true,splitting:true,format:'esm',minify:true,legalComments:'eof'})
 for(const name of ['sql','python']){
- await build({entryPoints:['src/'+name+'-worker.mjs'],outfile:'.build/'+name+'.js',bundle:true,format:'esm',minify:true,external:['node:*','fs','path','crypto'],legalComments:'eof'})
+ await build({entryPoints:['src/'+name+'-worker.mjs'],outfile:'.build/'+name+'.js',bundle:true,format:'esm',define:{process:'undefined','import.meta.url':'self.location.href'},minify:true,external:['node:*','fs','path','url','crypto'],legalComments:'eof'})
 }
