@@ -73,7 +73,19 @@ export class GitHubStorageProvider extends StorageProvider {
   }
   async getStudentProgress(uid) {
     const { id, file, revision } = await this.read(uid)
-    return { revision, progress: file ? this.codec.open(id, Buffer.from(file.content, 'base64')) : null }
+    if (!file) return { revision: null, progress: null }
+    if (!/^[a-f0-9]{40}$/.test(revision) || file.size > 16384) throw failure(503)
+    let bytes = Buffer.from(file.content ?? '', 'base64')
+    // Some Contents responses have a transformed inline binary payload. Resolve
+    // the exact revision, never a newer path, before authenticating the record.
+    if (file.size !== undefined && bytes.length !== file.size) {
+      const blob = await this.call('/git/blobs/' + revision)
+      if (blob?.sha !== revision || blob.encoding !== 'base64' || blob.size !== file.size)
+        throw failure(503)
+      bytes = Buffer.from(blob.content ?? '', 'base64')
+      if (bytes.length !== file.size) throw failure(503)
+    }
+    return { revision, progress: this.codec.open(id, bytes) }
   }
   async saveStudentProgress(uid, update) {
     keys(update, ['progress', 'revision'])

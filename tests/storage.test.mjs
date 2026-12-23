@@ -134,6 +134,33 @@ test('encrypted sharded storage, account isolation, integrity, conflicts and pri
   )
   await assert.rejects(limited.healthCheck(), { status: 429, retryAfter: 90 })
 })
+test('transformed inline binary uses the exact blob and still authenticates its bytes', async () => {
+  const env = demo(),
+    repo = repository(env)
+  const storage = storageFactory(env, repo.request)
+  const progress = fresh()
+  complete(progress, 'SQL', 0)
+  const { revision } = await storage.saveStudentProgress('sample', { progress, revision: null })
+  const [file] = repo.files.values()
+  const bytes = Buffer.from(file.content, 'base64')
+  const blob = { ...file, size: bytes.length, encoding: 'base64' }
+  file.size = bytes.length
+  file.content = Buffer.from('truncated').toString('base64')
+  const reader = storageFactory(env, async (url, opts) => {
+    if (!url.includes('/git/blobs/')) return repo.request(url, opts)
+    assert.ok(url.endsWith('/git/blobs/' + revision))
+    return Response.json(blob)
+  })
+  assert.deepEqual(await reader.getStudentProgress('sample'), { revision, progress })
+  blob.sha = '0'.repeat(40)
+  await assert.rejects(reader.getStudentProgress('sample'), { status: 503 })
+  blob.sha = revision
+  bytes[28] ^= 1
+  blob.content = bytes.toString('base64')
+  await assert.rejects(reader.getStudentProgress('sample'))
+  blob.content = ''
+  await assert.rejects(reader.getStudentProgress('sample'), { status: 503 })
+})
 test('verified backend only accepts owned, validated, bounded progress without drafts', async () => {
   const env = demo(),
     repo = repository(env)

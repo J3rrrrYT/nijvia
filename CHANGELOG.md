@@ -1,5 +1,9 @@
 # Change history
 
+## 2026-12-24 · Private progress reads
+
+- If GitHub's inline file bytes have the wrong length, fetch the immutable blob at the same revision. Check its size and revision and authenticate the encrypted record before loading any progress.
+
 ## 2026-12-24 · Firebase sign-in
 
 - Added local testing of Google and email sign-in before the server has repository credentials. Verified accounts can keep learning in the same browser and queue checkpoints for later sync.
