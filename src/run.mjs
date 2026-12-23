@@ -14,7 +14,7 @@ export async function run(skill,lesson,query,practice){
  return new Promise(resolve=>{
  const frame=document.createElement('iframe'),channel=new MessageChannel()
  frame.hidden=true;frame.setAttribute('sandbox','allow-scripts')
- frame.src='/bridge.html'
+ frame.srcdoc=SANDBOX_DOCUMENT
  function done(data){clearTimeout(limit);frame.remove();channel.port1.close();resolve(data)}
  const limit=setTimeout(()=>done({error:'Time limit reached. Try a smaller input.'}),7200)
  channel.port1.onmessage=e=>done(e.data)

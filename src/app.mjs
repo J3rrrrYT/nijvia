@@ -97,7 +97,7 @@ async function session(user,asGuest=false){
  else if(!editor&&!placement)lesson()
  }})
  main.innerHTML='<p role="status">Opening your courses…</p>'
- await cloud.flush()
+ if(navigator.onLine)await cloud.flush()
  if(!active())return
  const browser=await loadProfile('guest')
  if(!active())return
@@ -305,11 +305,14 @@ $('#theme').onclick=()=>{p().preferences.dark=!p().preferences.dark;if(!id||id==
 addEventListener('online',()=>{if(cloud){if(profile.dirty)profile.pending=true;cloud.flush()}})
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&cloud)cloud.schedule(1200)})
 async function boot(){
+ if('serviceWorker' in navigator&&document.documentElement.dataset.host!=='guest'){
+ navigator.serviceWorker.register('/offline.js',{updateViaCache:'none'}).catch(()=>{})
+ }
  let config
  try{
  if(document.documentElement.dataset.host==='guest'){configReady=true;return session(null,stored('nijvia-mode')==='guest')}
- const r=await fetch('/api/config',{cache:'no-store',signal:AbortSignal.timeout(6000)})
- if(r.ok)config=await r.json()
+ let r;try{r=await fetch('/api/config',{cache:'no-store',signal:AbortSignal.timeout(6000)})}catch{config=JSON.parse(stored('nijvia-web')||'{}')}
+ if(r?.ok){config=await r.json();stored('nijvia-web',JSON.stringify(config))}
  if(config?.apiKey){
  const lib=await import('./auth.mjs')
  remoteApi=lib.remoteApi

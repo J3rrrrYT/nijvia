@@ -29,12 +29,19 @@ export class LocalStorageProvider extends StorageProvider{
  table.put(next,id);return next
  })
  }
- deleteStudentData(id){return transaction(id,(_,table)=>table.delete(id))}
+ deleteStudentData(id){localStorage.removeItem('nijvia-recovery:'+id);return transaction(id,(_,table)=>table.delete(id))}
 }
 export const local=new LocalStorageProvider()
 export const blank=()=>({progress:fresh(),drafts:{},revision:null,dirty:false,pending:false,generation:0})
 export async function openProfile(id){
- const data=await local.getStudentProgress(id)
+ let data
+ const key='nijvia-recovery:'+id
+ const backup=JSON.parse(localStorage.getItem(key)||'null')
+ try{data=await local.getStudentProgress(id)}catch{data={}}
+ if(backup?.progress&&(!data.progress||backup.generation>=data.generation)){
+ validate(backup.progress)
+ data=backup
+ }
  if(data.progress){validate(data.progress);return data}
  const profile=blank()
  if(id==='guest'){
@@ -60,7 +67,11 @@ export async function openProfile(id){
 const legacyMap={SQL:[2,8,15,22,28,33,34,43,51,55,59,64],Python:[3,7,11,18,28,23,35,32,42,40,62,79]}
 export async function persist(id,profile){
  const snap=structuredClone(profile)
- return transaction(id,(previous,table)=>{
+ // Keep a synchronous, profile-specific journal until IndexedDB confirms the transaction.
+ const key='nijvia-recovery:'+id,entry=JSON.stringify(snap)
+ let journal=false
+ try{localStorage.setItem(key,entry);journal=true}catch{}
+ try{await transaction(id,(previous,table)=>{
  if(previous&&previous.generation>snap.generation){
  snap.progress=resolveConflict(snap.progress,previous.progress)
  snap.drafts={...previous.drafts,...snap.drafts}
@@ -69,4 +80,6 @@ export async function persist(id,profile){
  }
  table.put(snap,id)
  })
+ if(journal&&localStorage.getItem(key)===entry)localStorage.removeItem(key)
+ }catch(e){if(!journal)throw e}
 }
