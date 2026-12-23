@@ -1,0 +1,1 @@
+{"name":"nijvia","private":true,"type":"commonjs","engines":{"node":">=22"},"scripts":{"test":"node test.mjs && node flow.mjs && node storage-test.mjs","start":"node server.mjs"}}

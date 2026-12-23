@@ -1,0 +1,6 @@
+Nijvia-progress*.json
+.env*
+node_modules/
+students/
+*.pem
+*serviceAccount*.json

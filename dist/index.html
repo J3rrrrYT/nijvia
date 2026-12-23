@@ -1,0 +1,6 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Nijvia · Learn your way</title><link rel=stylesheet href=style.css>
+<header><button title="Back to courses" class=logo onclick="home()"><canvas width=26 height=22></canvas>nijvia.</button><div id=top></div><button id=theme onclick="state.dark=!state.dark;paint();save()" aria-label="Switch theme"></button></header>
+<main></main>
+<footer><span id=saved role=status></span><input type=file id=file hidden accept=".json"><a href="https://open.spotify.com/" target=_blank rel=noopener>Open Spotify ↗</a></footer>
+<dialog><button style="float:right" onclick="this.parentElement.close()">Close ×</button><h2 id=heading></h2><div id=contents></div></dialog>
+<script src=course.js></script><script src=learn.js></script><script src=cloud.js></script><script src=ui.js></script></html>
