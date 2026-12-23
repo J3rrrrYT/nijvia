@@ -1,3 +1,4 @@
+import {postgres,database} from './src/storage/postgres.mjs'
 import {createCipheriv,createDecipheriv,createHmac,randomBytes} from 'node:crypto'
 import {StorageProvider,DatabaseStorageProvider} from './src/storage/provider.mjs'
 import {check,keys,validate} from './src/storage/model.mjs'
@@ -75,7 +76,7 @@ export class GitHubStorageProvider extends StorageProvider{
 export function storageFactory(env,request,adapter){
  switch(env.STORAGE_PROVIDER||'github'){
  case 'github':return new GitHubStorageProvider(env,request)
- case 'postgres':case 'supabase':return new DatabaseStorageProvider(adapter)
+ case 'postgres':case 'supabase':return new DatabaseStorageProvider(adapter??postgres(database(env),codec(Buffer.from(env.PROGRESS_KEY,'base64'))))
  default:throw Error('Unknown provider')
  }
 }
