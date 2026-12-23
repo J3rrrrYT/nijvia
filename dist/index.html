@@ -1,17 +1,47 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>nijvia. · Learn your way.</title>
-<link rel="stylesheet" href="/style.css"><link rel="icon" href="data:,">
-</head>
-<body>
-<header>
-<div class="brand"><button id="kitten" aria-label="Play with the kitten"><canvas width="36" height="32"></canvas></button><button id="logo" aria-label="nijvia. Return to courses">nijvia<span>.</span></button></div>
-<nav></nav><button id="theme" title="Switch theme" aria-label="Switch theme"></button>
-</header>
-<main aria-live="off"></main>
-<footer><span id="notice" role="status"></span><a href="https://open.spotify.com/" target="_blank" rel="noopener noreferrer" title="Open Spotify separately"><svg width="19" height="19" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="currentColor"/><path d="M4 7Q10 5 16 8M5 10Q10 8 15 11M6 13Q10 12 14 14" fill="none" stroke="var(--bg)" stroke-width="1.4" stroke-linecap="round"/></svg>Spotify ↗</a></footer>
-<dialog aria-labelledby="heading"><button id="close" aria-label="Close">×</button><h2 id="heading"></h2><div id="contents"></div></dialog>
-<script type="module" src="/app.js"></script>
-</body></html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>nijvia. · Learn your way.</title>
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <button id="kitten" aria-label="Play with the kitten">
+          <canvas width="36" height="32"></canvas></button
+        ><button id="logo" aria-label="nijvia. Return to courses">nijvia<span>.</span></button>
+      </div>
+      <nav></nav>
+      <button id="theme" title="Switch theme" aria-label="Switch theme"></button>
+    </header>
+    <main aria-live="off"></main>
+    <footer>
+      <span id="notice" role="status"></span
+      ><a
+        href="https://open.spotify.com/"
+        target="_blank"
+        rel="noopener noreferrer"
+        title="Open Spotify separately"
+        ><svg width="19" height="19" viewBox="0 0 20 20" aria-hidden="true">
+          <circle cx="10" cy="10" r="10" fill="currentColor" />
+          <path
+            d="M4 7Q10 5 16 8M5 10Q10 8 15 11M6 13Q10 12 14 14"
+            fill="none"
+            stroke="var(--bg)"
+            stroke-width="1.4"
+            stroke-linecap="round"
+          /></svg
+        >Spotify ↗</a
+      >
+    </footer>
+    <dialog aria-labelledby="heading">
+      <button id="close" aria-label="Close">×</button>
+      <h2 id="heading"></h2>
+      <div id="contents"></div>
+    </dialog>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

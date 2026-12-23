@@ -1,0 +1,12 @@
+*
+!src/
+!src/**
+!dist/
+!dist/**
+!package.json
+!package-lock.json
+!api.mjs
+!server.mjs
+!headers.mjs
+!storage.mjs
+!build.mjs

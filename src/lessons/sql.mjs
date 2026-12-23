@@ -1,5 +1,5 @@
 // Title | explanation | guided statement | task | answer | check | correct | distractor | required concept
-const lessons=`What is data?|Data means recorded facts. Think of cargo as a shipping log. Read SELECT as “show me” and FROM as “look in”. Without a column name or * there is nothing to display.|SELECT item FROM cargo|Show the recorded coin values in cargo. Replace item with coins.|SELECT coins FROM cargo|Which fact is a price?|coins|port
+const lessons = `What is data?|Data means recorded facts. Think of cargo as a shipping log. Read SELECT as “show me” and FROM as “look in”. Without a column name or * there is nothing to display.|SELECT item FROM cargo|Show the recorded coin values in cargo. Replace item with coins.|SELECT coins FROM cargo|Which fact is a price?|coins|port
 A database|A database keeps related lists like a filing cabinet. A dispatcher can open ports for locations or cargo for shipments. A wrong source may lack the requested detail.|SELECT country FROM ports|Show the port names recorded in ports.|SELECT port FROM ports|Which list contains countries?|ports|cargo
 Tables|A table is a grid with named columns across the top. A warehouse clerk uses * to inspect every field before choosing one. Losing FROM leaves * without a source.|SELECT * FROM ports|Display the entire cargo table.|SELECT * FROM cargo|What does * include here?|Every column|Only the first row
 Rows|One row runs across a table like a single line on an invoice. WHERE keeps matching rows. Without it a lookup can show every order.|SELECT * FROM cargo WHERE id=1|Find the shipment with id 2 and show all its details.|SELECT * FROM cargo WHERE id=2|Which direction describes a row?|Across|Down
@@ -80,7 +80,24 @@ Case study · market share|Divide a subtotal by the whole like slicing a pie. Mu
 Interview · runner-up|A second distinct price differs from a second receipt when first place ties. Remove duplicate prices before applying an offset.|SELECT DISTINCT coins FROM cargo ORDER BY coins DESC LIMIT 1 OFFSET 2|Return the second highest distinct price as one value.|SELECT DISTINCT coins FROM cargo ORDER BY coins DESC LIMIT 1 OFFSET 1|How many distinct prices do you skip?|1|2
 Boss · harbour audit capstone|A complete audit keeps quiet ports visible. Join from the directory, count real IDs and replace missing totals with zero. Sorting after aggregation produces a usable report.|SELECT p.port,COUNT(c.id) FROM ports p LEFT JOIN cargo c USING(port) GROUP BY p.port|Return every port, shipment count and total coins including zero for idle ports. Sort by total descending then port ascending.|SELECT p.port,COUNT(c.id),COALESCE(SUM(c.coins),0) FROM ports p LEFT JOIN cargo c USING(port) GROUP BY p.port ORDER BY 3 DESC,1|Which counts only actual shipments?|COUNT(c.id)|COUNT(*)`
 // Protect SQLite concatenation operators inside the line-oriented lesson format.
-export const sql=lessons.split('\n').map(line=>{
- const [title,idea,example,task,solution,question,answer,wrong,requirement]=line.replaceAll(' || ',' ⧺ ').split('|').map(x=>x.replaceAll('⧺','||'))
- return {title,idea,example,task,solution,question,answer,wrong,requirement,ordered:/ORDER BY/i.test(solution)&&!/OVER\s*\(/i.test(solution)||/FROM cargo ORDER BY id$/i.test(solution),write:/^(CREATE|UPDATE|DELETE|INSERT|BEGIN)/i.test(solution)}
+export const sql = lessons.split('\n').map((line) => {
+  const [title, idea, example, task, solution, question, answer, wrong, requirement] = line
+    .replaceAll(' || ', ' ⧺ ')
+    .split('|')
+    .map((x) => x.replaceAll('⧺', '||'))
+  return {
+    title,
+    idea,
+    example,
+    task,
+    solution,
+    question,
+    answer,
+    wrong,
+    requirement,
+    ordered:
+      (/ORDER BY/i.test(solution) && !/OVER\s*\(/i.test(solution)) ||
+      /FROM cargo ORDER BY id$/i.test(solution),
+    write: /^(CREATE|UPDATE|DELETE|INSERT|BEGIN)/i.test(solution),
+  }
 })

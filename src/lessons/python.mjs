@@ -1,13 +1,73 @@
 // Each exercise runs with three inputs. Code uses ↵ to keep each editable lesson on one line.
-const inputs={
- word:['Tea','Salt','Map'],n:[5,8,3],price:[80,26,50],even:[4,7,10],discount:[150,90,100],temp:[-4,0,8],
- nums:[[3,7,2],[8,1,5,4],[2,3,6]],pair:[[12,3],[7,4],[10,5]],names:[['Tea','Ink','Wax'],['Salt','Tea','Oil'],['Lime','Mint','Sap']],
- repeat:[[3,1,3,2],[8,8,2],[1,3,2,1,2]],record:[{tea:4,salt:6},{tea:9,salt:1},{tea:2,salt:3}],
- raw:['  Mist ',' REEF  ','  Coral'],decimal:['25','13','8'],unsafe:['12','oops','-5'],line:['Tea,20','Salt,8','Ink,13'],
- rows:[[['A',5],['B',4],['A',2]],[['B',9],['A',2]],[['A',3],['B',7],['B',2]]],
- grid:[[[2,3],[1,5]],[[7],[5,3]],[[8,1],[2]]],letters:['level','map','noon'],hay:[[2,8,9],[1,4,6],[1,2,4,8]],order:['ABC','Ship','abcd']
+const inputs = {
+  word: ['Tea', 'Salt', 'Map'],
+  n: [5, 8, 3],
+  price: [80, 26, 50],
+  even: [4, 7, 10],
+  discount: [150, 90, 100],
+  temp: [-4, 0, 8],
+  nums: [
+    [3, 7, 2],
+    [8, 1, 5, 4],
+    [2, 3, 6],
+  ],
+  pair: [
+    [12, 3],
+    [7, 4],
+    [10, 5],
+  ],
+  names: [
+    ['Tea', 'Ink', 'Wax'],
+    ['Salt', 'Tea', 'Oil'],
+    ['Lime', 'Mint', 'Sap'],
+  ],
+  repeat: [
+    [3, 1, 3, 2],
+    [8, 8, 2],
+    [1, 3, 2, 1, 2],
+  ],
+  record: [
+    { tea: 4, salt: 6 },
+    { tea: 9, salt: 1 },
+    { tea: 2, salt: 3 },
+  ],
+  raw: ['  Mist ', ' REEF  ', '  Coral'],
+  decimal: ['25', '13', '8'],
+  unsafe: ['12', 'oops', '-5'],
+  line: ['Tea,20', 'Salt,8', 'Ink,13'],
+  rows: [
+    [
+      ['A', 5],
+      ['B', 4],
+      ['A', 2],
+    ],
+    [
+      ['B', 9],
+      ['A', 2],
+    ],
+    [
+      ['A', 3],
+      ['B', 7],
+      ['B', 2],
+    ],
+  ],
+  grid: [
+    [
+      [2, 3],
+      [1, 5],
+    ],
+    [[7], [5, 3]],
+    [[8, 1], [2]],
+  ],
+  letters: ['level', 'map', 'noon'],
+  hay: [
+    [2, 8, 9],
+    [1, 4, 6],
+    [1, 2, 4, 8],
+  ],
+  order: ['ABC', 'Ship', 'abcd'],
 }
-const lessons=String.raw`What is programming?|A program is a recipe of exact instructions for a computer. Our editor supplies a changing value called data, like the name on a parcel. print(data) displays it. Without print the console stays empty.|word|print("Cargo:",data)|Print only the supplied value using print(data).|print(data)|Where does print send text?|Console|Your hard drive
+const lessons = String.raw`What is programming?|A program is a recipe of exact instructions for a computer. Our editor supplies a changing value called data, like the name on a parcel. print(data) displays it. Without print the console stays empty.|word|print("Cargo:",data)|Print only the supplied value using print(data).|print(data)|Where does print send text?|Console|Your hard drive
 Following instructions|Python follows these lines from top to bottom like a packing checklist. Swapping the lines changes the printed order. Run sends your instructions to the interpreter.|word|print(data)↵print("Done")|Print Ready first, then data on its own line.|print("Ready")↵print(data)|Which line runs first?|Top|Bottom
 Meet Python|Python is a language with rules for names and punctuation. Like a precise address, a name must match exactly. Print and print are different names.|word|print("Port",data)|Use lowercase print to display Cargo followed by a space and data.|print("Cargo",data)|Which name is built in?|print|Print
 Your first message|A label maker combines fixed words with changing facts. In print, separate values with commas to place a space between them. A missing comma can cause a syntax error.|word|print("Hello,",data)|Print Welcome followed by data and aboard, separated by spaces.|print("Welcome",data,"aboard")|What separates print arguments?|Comma|Full stop
@@ -87,7 +147,20 @@ Business simulation · profit|Profit equals revenue less costs. Separate fixed o
 Interview · palindrome|A palindrome reads the same both ways like a symmetric code. Reverse a list of characters and join them. This runtime does not support negative string slice steps. Comparing a string with itself always passes.|letters|chars=list(data)↵chars.reverse()↵print("".join(chars))|Print whether the word equals its reverse.|chars=list(data)↵chars.reverse()↵print(data=="".join(chars))|Which method reverses a list in place?|reverse|append
 Interview · stable uniqueness|A set can test membership while a list remembers arrival order. Sorting the unique values would lose that original order.|repeat|print(sorted(set(data)))|Print a list with duplicates removed while keeping first appearance order.|out=[]↵for x in data:↵    if x not in out:↵        out.append(x)↵print(out)|What decides the output order?|First appearance|Numeric size
 Boss · port ledger capstone|Combine a function, pair unpacking and a dictionary to reconcile a day of receipts. Add to the previous balance instead of replacing it. A missing key needs an initial zero.|rows|for port,value in data:↵    print(port,value)|Define ledger(rows) returning totals keyed by port. Print the totals for A then B on separate lines.|def ledger(rows):↵    totals={}↵    for port,value in rows:↵        totals[port]=totals.get(port,0)+value↵    return totals↵result=ledger(data)↵print(result["A"])↵print(result["B"])|Which preserves earlier entries?|Adding to the prior value|Replacing the prior value|def\s+ledger`
-export const python=lessons.split('\n').map(line=>{
- const [title,idea,preset,example,task,solution,question,answer,wrong,requirement]=line.replaceAll('↵','\n').split('|')
- return {title,idea,inputs:inputs[preset],example,task,solution,question,answer,wrong,requirement}
+export const python = lessons.split('\n').map((line) => {
+  const [title, idea, preset, example, task, solution, question, answer, wrong, requirement] = line
+    .replaceAll('↵', '\n')
+    .split('|')
+  return {
+    title,
+    idea,
+    inputs: inputs[preset],
+    example,
+    task,
+    solution,
+    question,
+    answer,
+    wrong,
+    requirement,
+  }
 })
