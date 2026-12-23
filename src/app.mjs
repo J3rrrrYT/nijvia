@@ -30,7 +30,9 @@ let profile = blank(),
   page = 0,
   storageOK = true,
   guest,
+  localOnly = false,
   configReady = false
+const localInfo = 'Account progress is saved in this browser while cloud sync is unavailable.'
 const p = () => profile.progress
 const track = () => p()[skill]
 const lessons = () => registry[skill].lessons
@@ -123,8 +125,14 @@ function home() {
   clear()
   skill = null
   header()
+  const info =
+    id === 'guest'
+      ? 'Guest progress stays in this browser. Clearing site data can erase it.'
+      : localOnly
+        ? localInfo
+        : 'Choose a course to continue learning.'
   main.innerHTML =
-    `<div class="intro"><div><div class="tag">Your courses</div><h1>What do you <br>want to master?</h1><p>${id === 'guest' ? 'Guest progress stays in this browser. Clearing site data can erase it.' : 'Choose a course to continue learning.'}</p></div>${art}</div>` +
+    `<div class="intro"><div><div class="tag">Your courses</div><h1>What do you <br>want to master?</h1><p>${info}</p></div>${art}</div>` +
     names
       .map((s) => {
         const { lessons, description } = registry[s],
@@ -182,7 +190,7 @@ async function session(user, asGuest = false) {
     return
   }
   stored('nijvia-mode', 'account')
-  api = remoteApi(user, activeUser)
+  api = localOnly ? null : remoteApi(user, activeUser)
   const active = () => token === epoch && activeUser()?.uid === user.uid
   cloud = synchronizer({
     id,
@@ -233,10 +241,18 @@ function account() {
   dialog(
     logged ? 'Your account' : 'Learning as a guest',
     logged
-      ? '<p>Only your learning progress syncs. Code drafts stay on this device.</p>' +
+      ? '<p>' +
+          (localOnly
+            ? localInfo
+            : 'Only your learning progress syncs. Code drafts stay on this device.') +
+          '</p>' +
           btn('logout', 'Sign out', 'entry') +
-          btn('delete', 'Delete account', 'entry error')
-      : '<p>Clearing this browser’s site data removes your progress. Sign in to carry your learning across devices.</p>' +
+          (localOnly
+            ? '<small>Account deletion is available once the server can remove saved progress.</small>'
+            : btn('delete', 'Delete account', 'entry error'))
+      : '<p>Clearing this browser’s site data removes your progress. ' +
+          (localOnly ? localInfo : auth ? 'Sign in to carry your learning across devices.' : '') +
+          '</p>' +
           signInButtons() +
           btn('logout', 'Leave guest mode', 'entry'),
   )
@@ -277,6 +293,14 @@ async function identity(act) {
       e.preventDefault()
       action($('[data-submit]').dataset.submit)
     }
+    if (signup) {
+      const hint = document.createElement('small')
+      hint.id = 'password-advice'
+      hint.setAttribute('aria-live', 'polite')
+      $('#password').setAttribute('aria-describedby', hint.id)
+      $('#password').closest('label').after(hint)
+      hint.textContent = await auth.passwordAdvice()
+    }
   } else if (act === 'google') await auth.google()
   else if (act === 'register') await auth.register(email, password)
   else if (act === 'login') await auth.login(email, password)
@@ -288,6 +312,7 @@ async function identity(act) {
     await auth.resend()
     msg('Verification email sent.')
   } else if (act === 'verified' && !(await auth.verified())) msg('Verification is still pending.')
+  else if (localOnly && (act === 'delete' || act === 'confirmDelete')) return
   else if (act === 'delete')
     dialog(
       'Delete your account?',
@@ -337,7 +362,11 @@ function choose(s) {
     '<p>You can visit any lesson later. Skipping ahead keeps earlier lessons open.</p>' +
       [...levels, 'Not sure']
         .map((v, i) =>
-          btn('level:' + s + ':' + i, '<b>' + v + '</b><span>' + descriptions[i] + '</span>', 'entry'),
+          btn(
+            'level:' + s + ':' + i,
+            '<b>' + v + '</b><span>' + descriptions[i] + '</span>',
+            'entry',
+          ),
         )
         .join(''),
   )
@@ -640,6 +669,14 @@ async function action(command) {
         'auth/invalid-email': 'Enter a valid email address.',
         'auth/email-already-in-use': 'Try signing in or resetting your password.',
         'auth/weak-password': 'Choose a stronger password.',
+        'auth/password-does-not-meet-requirements':
+          'Check the password requirements and try again.',
+        'auth/invalid-credential': 'Check your email and password or use Forgot password.',
+        'auth/operation-not-allowed':
+          'This sign-in method is unavailable. Try another method or continue as a guest.',
+        'auth/unauthorized-domain':
+          'Google sign-in is unavailable at this address. Try email or continue as a guest.',
+        'auth/network-request-failed': 'Check your connection and try again.',
         'auth/popup-closed-by-user': 'Sign-in cancelled.',
         'auth/popup-blocked': 'Allow the sign-in popup and try again.',
         'auth/requires-recent-login': 'Sign out and sign in again before deleting.',
@@ -684,10 +721,13 @@ async function boot() {
       r = await fetch('/api/config', { cache: 'no-store', signal: AbortSignal.timeout(6000) })
     } catch {
       config = JSON.parse(stored('nijvia-web') || '{}')
+      localOnly = stored('nijvia-sync') === 'local'
     }
     if (r?.ok) {
       config = await r.json()
+      localOnly = r.headers.get('X-Nijvia-Sync') === 'local'
       stored('nijvia-web', JSON.stringify(config))
+      stored('nijvia-sync', localOnly ? 'local' : 'remote')
     }
     if (config?.apiKey) {
       const lib = await import('./auth.mjs')

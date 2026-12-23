@@ -12,6 +12,17 @@ const code = async (page, value) => {
   await page.keyboard.insertText(value)
   await page.keyboard.press('ControlOrMeta+Enter')
 }
+test('missing Firebase settings keep both sign-in buttons connected to guest access', async ({ page }) => {
+  await page.route('**/api/config', route => route.fulfill({json:{}}))
+  await visit(page)
+  for (const method of ['google', 'email']) {
+    await go(page, method)
+    await expect(page.locator('dialog')).toContainText('unavailable')
+    if (method === 'google') await page.locator('#close').click()
+  }
+  await page.locator('dialog [data-act=guest]').click()
+  await expect(page.locator('h1')).toContainText('master')
+})
 test('welcome, guest and classroom fit desktop screens', async ({ page }, info) => {
   await visit(page)
   for (const screen of [
@@ -31,9 +42,7 @@ test('welcome, guest and classroom fit desktop screens', async ({ page }, info) 
     ).toBeTruthy()
     if (width === 1366) await page.screenshot({ path: info.outputPath('welcome.png') })
   }
-  await go(page, 'email')
-  await expect(page.locator('dialog')).toContainText('unavailable')
-  await page.locator('dialog [data-act=guest]').click()
+  await go(page, 'guest')
   await expect(page.locator('h1')).toContainText('master')
   const snapshot = () =>
     page.locator('.sea').evaluate((c) =>

@@ -58,8 +58,16 @@ export async function api(req, env, ip, request = fetch) {
       !env.APP_ORIGIN
     )
       return error(503)
-    const records = storageFactory(env, request)
-    if (path === '/api/config') return json({ apiKey, authDomain, projectId, appId })
+    // Local preview can verify identities before repository access has been provisioned.
+    // In normal operation a missing storage credential still fails closed.
+    const localOnly = env.PROGRESS_SYNC === 'local'
+    const records = localOnly ? null : storageFactory(env, request)
+    if (path === '/api/config') {
+      const response = json({ apiKey, authDomain, projectId, appId })
+      if (localOnly) response.headers.set('X-Nijvia-Sync', 'local')
+      return response
+    }
+    if (!records) return error(503)
     if (!['GET', 'PUT', 'DELETE'].includes(req.method)) return error(405)
     if (
       (req.headers.has('origin') || req.method !== 'GET') &&

@@ -10,7 +10,7 @@ const emulator = 'http://localhost:9099'
 const endpoint = emulator + '/identitytoolkit.googleapis.com/v1/accounts:'
 const env = demo()
 const repo = repository(env)
-async function intercept(page) {
+async function intercept(page, runtime = env) {
   await page.context().grantPermissions(['local-network-access'], { origin: env.APP_ORIGIN })
   const source = await readFile('src/auth.mjs', 'utf8')
   const script = await build({
@@ -38,7 +38,7 @@ async function intercept(page) {
         body: r.postData() ?? undefined,
         method: r.method(),
       }),
-      env,
+      runtime,
       'test',
       async (url, opts) =>
         url.includes('accounts:lookup')
@@ -47,6 +47,7 @@ async function intercept(page) {
     )
     return route.fulfill({
       status: result.status,
+      headers: Object.fromEntries(result.headers),
       contentType: 'application/json',
       body: await result.text(),
     })
@@ -134,8 +135,7 @@ test('Firebase emulator registration, verification, merge, persistence, password
   await expect.poll(() => repo.files.size).toEqual(0)
   await other.close()
 })
-test('Firebase Google provider popup in emulator', async ({ page }) => {
-  await intercept(page)
+async function google(page) {
   const opening = page.context().waitForEvent('page', { timeout: 10000 })
   await go(page, 'google')
   const popup = await opening
@@ -145,7 +145,43 @@ test('Firebase Google provider popup in emulator', async ({ page }) => {
   await popup.getByText(/auto-generate user information/i).click({ timeout: 4000 })
   await popup.getByRole('button', { name: /sign in with google.com/i }).click()
   await expect(page.locator('nav')).toContainText('Account')
+}
+test('Firebase Google provider popup in emulator', async ({ page }) => {
+  await intercept(page)
+  await google(page)
   await go(page, 'account')
   await go(page, 'logout')
   await expect(page.locator('h1')).toContainText('Learn')
+})
+test('signed-in preview isolates guest work and saves without repository access', async ({
+  page,
+}) => {
+  let requests = 0
+  page.on('request', (r) => {
+    if (r.url().includes('/api/progress')) requests++
+  })
+  await intercept(page, {
+    ...env,
+    PROGRESS_SYNC: 'local',
+    DATA_TOKEN: undefined,
+    PROGRESS_KEY: undefined,
+  })
+  await go(page, 'guest')
+  await go(page, 'course:SQL')
+  await go(page, 'level:SQL:0')
+  await go(page, 'account')
+  await google(page)
+  await go(page, 'fresh')
+  await expect(page.locator('main')).toContainText('cloud sync is unavailable')
+  await expect(page.locator('main')).not.toContainText('Resume SQL')
+  await go(page, 'course:Python')
+  await go(page, 'level:Python:0')
+  await page.reload()
+  await expect(page.locator('main')).toContainText('Resume Python')
+  await go(page, 'account')
+  await go(page, 'logout')
+  await go(page, 'guest')
+  await expect(page.locator('main')).toContainText('Resume SQL')
+  await expect(page.locator('main')).not.toContainText('Resume Python')
+  expect(requests).toBe(0)
 })

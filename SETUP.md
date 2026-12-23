@@ -35,6 +35,12 @@ node --env-file="$HOME/.nijvia-pilot.env" server.mjs
 
 The command works in macOS shells and PowerShell with HOME set. On Windows Command Prompt substitute the full path to the file. A normal guest run needs none of these settings. The client receives only the four Firebase Web settings.
 
+## Test sign-in before connecting private storage
+
+For a loopback development session, set `FIREBASE_WEB_CONFIG`, `FIREBASE_PROJECT_ID`, `APP_ORIGIN` and `PROGRESS_SYNC=local` in the external environment file. Use the build and server commands above. Leave out the repository token and encryption key. The app initializes Firebase Auth for Google and email, shows the project's password guidance during registration and skips Analytics. The project must authorize localhost.
+
+The server marks this configuration with the `X-Nijvia-Sync: local` response header. The browser keeps signed-in profiles separate from guest work. In this mode the progress API returns 503, and account deletion waits for the server to regain access to stored progress. Use a disposable account for testing. Leave `PROGRESS_SYNC` unset for the normal deployment with encrypted storage. Restart the server and reload the same origin to synchronize pending account checkpoints. Guest work stays local unless you choose to import it.
+
 ## Verify before inviting students
 
 Use two disposable test accounts and separate browser profiles. Register, verify the email, choose whether to keep guest work, finish a task, then wait for a checkpoint. Reload in the second browser under the same account. Confirm completion returns without code drafts. Sign out and verify the second identity has independent progress. Check Google, reset emails, deletion and the [retention notice](STORAGE.md). Do not submit real student records until access controls and privacy notices have been reviewed.

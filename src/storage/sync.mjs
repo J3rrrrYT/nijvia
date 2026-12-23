@@ -20,7 +20,7 @@ export function synchronizer({ id, profile, api, persist, notify, refresh, isAct
   }
   function schedule(ms = 4500) {
     clearTimeout(timer)
-    if (active()) timer = setTimeout(flush, Math.max(ms, blockedUntil - Date.now()))
+    if (api && active()) timer = setTimeout(flush, Math.max(ms, blockedUntil - Date.now()))
   }
   function changed(checkpoint = false, draft = false) {
     if (!active()) return
@@ -37,7 +37,7 @@ export function synchronizer({ id, profile, api, persist, notify, refresh, isAct
     return save()
   }
   async function flush() {
-    if (!active()) return
+    if (!api || !active()) return
     if (blockedUntil > Date.now()) {
       schedule(0)
       return
@@ -53,7 +53,8 @@ export function synchronizer({ id, profile, api, persist, notify, refresh, isAct
       if (!active()) return
       if (remote.progress) validate(remote.progress)
       if (profile.revision !== remote.revision) {
-        if (!remote.progress && profile.revision) throw Object.assign(Error('deleted'), { status: 410 })
+        if (!remote.progress && profile.revision)
+          throw Object.assign(Error('deleted'), { status: 410 })
         profile.progress = profile.dirty
           ? resolveConflict(profile.progress, remote.progress)
           : (remote.progress ?? profile.progress)

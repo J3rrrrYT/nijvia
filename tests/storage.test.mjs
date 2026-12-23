@@ -7,6 +7,69 @@ import { synchronizer, importGuest } from '../src/storage/sync.mjs'
 import { fresh, complete, stats, resolveConflict, validate } from '../src/storage/model.mjs'
 import { demo, repository } from './fixture.mjs'
 import { registry, recommend } from '../src/registry.mjs'
+test('explicit local preview exposes only Web settings and never contacts storage', async () => {
+  const env = demo()
+  const web = JSON.parse(env.FIREBASE_WEB_CONFIG)
+  env.FIREBASE_WEB_CONFIG = JSON.stringify({ ...web, unknown: 'private' })
+  delete env.DATA_TOKEN
+  delete env.PROGRESS_KEY
+  let calls = 0
+  const get = (path) =>
+    api(new Request(env.APP_ORIGIN + '/api/' + path), env, 'preview', () => calls++)
+  assert.equal((await get('config')).status, 503)
+  env.PROGRESS_SYNC = 'local'
+  const config = await get('config')
+  assert.deepEqual(await config.json(), web)
+  assert.equal(config.headers.get('X-Nijvia-Sync'), 'local')
+  assert.equal(config.headers.get('Cache-Control'), 'no-store')
+  assert.equal((await get('progress')).status, 503)
+  assert.equal(calls, 0)
+  env.FIREBASE_PROJECT_ID = 'another-project'
+  assert.equal((await get('config')).status, 503)
+  assert.deepEqual(
+    await (await api(new Request(env.APP_ORIGIN + '/api/config'), {}, 'guest')).json(),
+    {},
+  )
+})
+test('browser-only account checkpoints survive enabling sync without leaking drafts', async () => {
+  let saved
+  const profile = blank()
+  const options = {
+    id: 'account:preview',
+    profile,
+    isActive: () => true,
+    persist: async (_, value) => {
+      saved = structuredClone(value)
+    },
+    refresh: () => {},
+    notify: () => {},
+  }
+  const local = synchronizer({ ...options, api: null })
+  complete(profile.progress, 'Python', 7)
+  profile.drafts.example = 'draft'
+  await local.changed(true)
+  await local.flush()
+  local.stop()
+  assert.ok(saved.pending && saved.dirty)
+  const writes = []
+  const remote = synchronizer({
+    ...options,
+    profile: saved,
+    api: async (method, body) => {
+      if (method === 'GET') return { revision: null, progress: null }
+      writes.push(body)
+      return { revision: 'a'.repeat(40) }
+    },
+  })
+  await remote.flush()
+  remote.stop()
+  assert.deepEqual(
+    writes.map((x) => x.progress.Python.done),
+    [[7]],
+  )
+  assert.ok(!JSON.stringify(writes).includes('draft'))
+  assert.equal(saved.pending, false)
+})
 test('strict schema, idempotent completions, streak and chapter awards', () => {
   const p = fresh()
   for (const key of ['email', 'uid', 'drafts', 'xp', 'session'])
@@ -41,7 +104,10 @@ test('encrypted sharded storage, account isolation, integrity, conflicts and pri
     store = storageFactory(env, repo.request)
   const p = fresh()
   complete(p, 'SQL', 3)
-  const { revision } = await store.saveStudentProgress('student-one', { progress: p, revision: null })
+  const { revision } = await store.saveStudentProgress('student-one', {
+    progress: p,
+    revision: null,
+  })
   assert.equal(await store.exportStudentData('student-two'), null)
   assert.deepEqual(await store.exportStudentData('student-one'), p)
   const [[path, file]] = repo.files

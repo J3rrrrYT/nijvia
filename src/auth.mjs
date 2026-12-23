@@ -7,6 +7,7 @@ import {
   signInWithEmailAndPassword,
   sendEmailVerification,
   sendPasswordResetEmail,
+  validatePassword,
   signOut,
   deleteUser,
   onAuthStateChanged,
@@ -14,6 +15,18 @@ import {
   browserLocalPersistence,
   setPersistence,
 } from 'firebase/auth'
+function guidance({ passwordPolicy }) {
+  const rules = passwordPolicy.customStrengthOptions
+  const parts = []
+  if (rules.minPasswordLength) parts.push('at least ' + rules.minPasswordLength + ' characters')
+  if (rules.containsLowercaseLetter) parts.push('a lowercase letter')
+  if (rules.containsUppercaseLetter) parts.push('an uppercase letter')
+  if (rules.containsNumericCharacter) parts.push('a number')
+  if (rules.containsNonAlphanumericCharacter) parts.push('a special character')
+  if (!parts.length) return ''
+  const instruction = passwordPolicy.enforcementState === 'ENFORCE' ? 'Use ' : 'We recommend '
+  return instruction + new Intl.ListFormat('en').format(parts) + '.'
+}
 export async function connect(config, changed) {
   const session = getAuth(initializeApp(config))
   await setPersistence(session, browserLocalPersistence)
@@ -27,6 +40,10 @@ export async function connect(config, changed) {
   return {
     current: () => session.currentUser,
     google: () => signInWithPopup(session, new GoogleAuthProvider()),
+    passwordAdvice: () =>
+      validatePassword(session, '')
+        .then(guidance)
+        .catch(() => ''),
     login: (email, password) => signInWithEmailAndPassword(session, email, password),
     async register(email, password) {
       const { user } = await createUserWithEmailAndPassword(session, email, password)
